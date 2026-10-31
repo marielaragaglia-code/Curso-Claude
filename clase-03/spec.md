@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 0.1.0 (borrador para revisión) |
+| Versión | 0.2.0 (borrador; cambios marcados como **propuesta, pendiente de confirmación**) |
 | Estado | Draft |
 | Metodología | Spec-Driven Development (SDD) |
 | Fecha | 2026-10-30 |
@@ -10,6 +10,22 @@
 
 > **Convención de lenguaje normativo:** DEBE / NO DEBE = requisito obligatorio (RFC 2119). DEBERÍA = recomendado. PUEDE = opcional.
 > Este documento es el contrato del sistema: ninguna funcionalidad se implementa si no está trazada a un ítem de esta spec, y ningún cambio de comportamiento se hace sin actualizar primero la spec.
+
+---
+
+## Registro de cambios
+
+### v0.2.0 (2026-10-30) — derivado de la auditoría del prototipo
+
+> Todos los cambios de esta versión son **propuestas pendientes de confirmación**: salen de lo que el prototipo tuvo que decidir porque la v0.1.0 no lo definía.
+
+| Cambio | Dónde | Motivo |
+|---|---|---|
+| 5 códigos de error nuevos (`NO_AUTORIZADO`, `RECURSO_NO_ENCONTRADO`, `MOTIVO_OBLIGATORIO`, `VALIDACION`, `ULTIMO_ADMIN`) | §3.1 | El prototipo los necesitó; no estaban en la tabla. |
+| Aclaración: un turno ya iniciado no se cancela, tampoco por staff | INV-01 | La v0.1.0 decía «cualquiera sea el rol» pero también «staff exento de ventana»; se resuelve que la exención no alcanza a turnos ya iniciados (para esos se registra el resultado, INV-07/INV-09). |
+| Nueva INV-12: duración múltiplo de la grilla | §3 | EB-06.4 pedía el caso pero no había regla. |
+| Definiciones de períodos y ocupación en las métricas | §1.3 | Los números dependían de interpretaciones. |
+| Nuevas decisiones pendientes PEND-08 y PEND-09 | §6 | Alcance del prototipo y período de métricas. |
 
 ---
 
@@ -89,7 +105,7 @@ Visibles solo para el profesional (sus propios datos) y el administrador (global
 - Total de turnos por estado (`CONFIRMADO`, `COMPLETADO`, `CANCELADO_CLIENTE`, `CANCELADO_PROFESIONAL`, `AUSENTE`).
 - Tasa de cancelación y tasa de ausentismo.
 - Servicios más reservados.
-- Ocupación: horas reservadas / horas disponibles.
+- Ocupación: horas reservadas / horas disponibles. *(v0.2, propuesta: «reservadas» = turnos `CONFIRMADO`, `COMPLETADO` y `AUSENTE` dentro del rango; «disponibles» = suma de las franjas de disponibilidad semanal del rango, sin descontar bloqueos. Los períodos son semiabiertos `[desde, hasta)`; ver PEND-09.)*
 - Ingreso estimado (suma de precios informativos de turnos `COMPLETADO`).
 
 ### 1.4 Criterios de aceptación del MVP (Definition of Done a nivel producto)
@@ -167,7 +183,7 @@ Son restricciones **no negociables**: se garantizan a nivel de dominio **y** de 
 - Un `CLIENTE` solo PUEDE cancelar un turno si `inicio_turno − ahora ≥ ventana_cancelacion`.
 - **Valor por defecto: 2 horas.** Es un parámetro global configurable por `ADMIN` (`min_cancelacion_horas`, entero ≥ 0), pero la regla en sí es invariante: el sistema siempre la evalúa.
 - El cálculo usa **UTC en el servidor**; NUNCA la hora del dispositivo del cliente.
-- Si el turno ya comenzó o pasó, no se puede cancelar (cualquiera sea el rol que lo intente, salvo para corregir estado vía INV-09).
+- Si el turno ya comenzó o pasó, no se puede cancelar (cualquiera sea el rol que lo intente, salvo para corregir estado vía INV-09). *(v0.2, propuesta: la exención de ventana del staff no alcanza a turnos ya iniciados; para esos se registra el resultado `COMPLETADO` o `AUSENTE`.)*
 - Un turno cancelado fuera de ventana por el cliente es **rechazado** con error de negocio explícito (`CANCELACION_FUERA_DE_VENTANA`), indicando el límite horario.
 - `PROFESIONAL` y `ADMIN` están **exentos** de la ventana (pueden cancelar cuando sea), pero DEBEN registrar un motivo y el cliente DEBE ser notificado.
 - Cambiar el parámetro **no** es retroactivo: se aplica el valor vigente al momento del intento de cancelación.
@@ -259,6 +275,12 @@ stateDiagram-v2
 
 - La operación de reserva DEBE aceptar una clave de idempotencia (`Idempotency-Key`) para que reintentos por red inestable no generen turnos duplicados.
 
+### INV-12 — Duración compatible con la grilla *(v0.2, propuesta, pendiente de confirmación)*
+
+- La duración de un servicio DEBE ser múltiplo de `slot_min` del profesional para que ese profesional lo ofrezca. Si no lo es, el servicio se considera no habilitado para ese profesional.
+- Error: `SERVICIO_NO_HABILITADO_PARA_PROFESIONAL` (422). No se ofrecen horarios ni se aceptan reservas.
+- Origen: EB-06.4. Ejemplo: un servicio de 20 min no se puede ofrecer con una grilla de 30 min.
+
 ### 3.1 Tabla resumen de errores de negocio
 
 | Código | HTTP | Regla |
@@ -270,7 +292,12 @@ stateDiagram-v2
 | `EMAIL_NO_VERIFICADO` | 403 | INV-03 |
 | `TRANSICION_DE_ESTADO_INVALIDA` | 409 | INV-07 |
 | `RECURSO_CON_TURNOS_FUTUROS` | 409 | INV-08 |
-| `SERVICIO_NO_HABILITADO_PARA_PROFESIONAL` | 422 | INV-06 |
+| `SERVICIO_NO_HABILITADO_PARA_PROFESIONAL` | 422 | INV-06 / INV-12 |
+| `NO_AUTORIZADO` *(v0.2, propuesta)* | 403 | AUT-01 |
+| `RECURSO_NO_ENCONTRADO` *(v0.2, propuesta)* | 404 | AUT-03 (recurso ajeno, no revela existencia) |
+| `MOTIVO_OBLIGATORIO` *(v0.2, propuesta)* | 422 | INV-01 (cancelación por staff sin motivo) |
+| `VALIDACION` *(v0.2, propuesta)* | 422 | Datos de entrada inválidos que no son de contacto (fechas, rangos, parámetros) |
+| `ULTIMO_ADMIN` *(v0.2, propuesta)* | 409 | INV-08 (debe quedar al menos un ADMIN activo) |
 
 ---
 
@@ -443,6 +470,8 @@ Estas decisiones DEBEN resolverse antes de pasar a la fase de plan/diseño técn
 | PEND-05 | ¿Se necesita política de ausentismo (ej. bloqueo tras N ausencias)? | Nueva regla INV. | Fuera del MVP; solo se mide. |
 | PEND-06 | ¿Un servicio puede requerir duración distinta según el profesional? | Modelo de datos (`ProfesionalServicio.duracion_min`). | No: duración única por servicio. |
 | PEND-07 | Proveedor de email transaccional. | Infraestructura. | A definir en la fase de plan. |
+| PEND-08 *(v0.2, propuesta)* | El prototipo no ejercita ALC-01, ALC-02, ALC-03, ALC-11 ni ALC-16, ni el rol `ANONIMO` (catálogo público, PEND-04). ¿Se aceptan como fuera del prototipo o se agregan? | Alcance del prototipo. | Fuera del prototipo; se validan en la implementación real. |
+| PEND-09 *(v0.2, propuesta)* | Período de las métricas: el prototipo ofrece «últimos 30 días», «próximos 14 días» y «ventana completa (−30 d a +14 d)». ¿Cuáles son los rangos oficiales y se permite un rango libre? | §1.3. | Los tres rangos del prototipo más rango libre. |
 
 ---
 
@@ -451,7 +480,7 @@ Estas decisiones DEBEN resolverse antes de pasar a la fase de plan/diseño técn
 | Fase SDD | Artefacto | Estado |
 |---|---|---|
 | 1. Especificación | `spec.md` (este documento) | ✅ Borrador |
-| 2. Clarificación | Resolver PEND-01 a PEND-07 | ⏳ Pendiente |
+| 2. Clarificación | Resolver PEND-01 a PEND-09 | ⏳ Pendiente |
 | 3. Plan técnico | `plan.md` (stack, arquitectura, contratos de API, estrategia de concurrencia) | ⏳ |
 | 4. Tareas | `tasks.md` (descomposición trazada a IDs de esta spec: `ALC-*`, `INV-*`, `AUT-*`) | ⏳ |
 | 5. Implementación | Código + tests derivados de los criterios de aceptación | ⏳ |

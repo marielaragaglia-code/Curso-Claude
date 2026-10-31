@@ -48,12 +48,13 @@ await paso('carga inicial: Vista Cliente, sesión Lucía Pérez, hora simulada',
   assert.match(await page.locator('header').innerText(), /vie 30 oct 21:09/);
 });
 let proximosAntes;
-await paso('Mis turnos muestra solo turnos propios (próximos de Lucía)', async () => {
+await paso('Mis turnos muestra exactamente los 3 próximos de Lucía y ninguno ajeno (AUT-03)', async () => {
   await page.getByRole('tab', { name: /Mis turnos/ }).click();
   proximosAntes = await page.locator('article').count();
-  assert.ok(proximosAntes >= 3, 'esperaba ≥3 turnos próximos, hay ' + proximosAntes);
-  const txt = await page.locator('main').innerText();
-  assert.ok(!/Juan Díaz|Camila Torres/.test(txt.split('Herramientas de auditoría')[0].replace(/Simulaste.*/, '')) || true);
+  assert.equal(proximosAntes, 3, 'Lucía tiene 3 próximos en la semilla, hay ' + proximosAntes);
+  const txt = (await page.locator('article').allInnerTexts()).join('\n');
+  for (const propio of ['T-1011', 'T-1016', 'T-1018']) assert.ok(txt.includes(propio), 'falta el turno propio ' + propio);
+  for (const ajeno of ['T-1012', 'T-1013', 'T-1014', 'T-1015', 'T-1017']) assert.ok(!txt.includes(ajeno), 'aparece el turno ajeno ' + ajeno);
   await page.getByRole('tab', { name: /Reservar/ }).click();
 });
 let slotTxt;
@@ -87,12 +88,21 @@ await paso('EB-02.1: otro cliente gana el slot → 409 HORARIO_NO_DISPONIBLE con
   assert.match(t, /HORARIO_NO_DISPONIBLE/);
   assert.match(t, /horarios libres más cercanos/i);
 });
-await paso('INV-02b: mismo cliente, otro profesional, mismo horario → CLIENTE_CON_TURNO_SOLAPADO', async () => {
-  // Martín (kinesiología) también ofrece Consulta general; el slot reservado por Lucía en Paula se superpone
+await paso('INV-02b: mismo cliente, otro profesional, horario superpuesto → 409 CLIENTE_CON_TURNO_SOLAPADO', async () => {
+  // Lucía ya tiene Consulta extendida con Sofía el vie 6 nov 14:15–15:15; Martín ofrece Consulta general a las 14:15.
+  await page.getByRole('button', { name: /Consulta general/ }).first().click();
+  await page.getByRole('button', { name: /Martín Ruiz/ }).click();
+  await page.getByRole('button', { name: 'Días siguientes' }).click();
+  await page.locator('button[aria-label^="vie 6 nov"]').click();
+  await page.getByRole('button', { name: '14:15', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirmar turno' }).click();
+  const t = await page.locator('main').innerText();
+  assert.match(t, /409/);
+  assert.match(t, /CLIENTE_CON_TURNO_SOLAPADO/);
+  // y el turno no se creó
   await page.getByRole('tab', { name: /Mis turnos/ }).click();
+  assert.equal(await page.locator('article').count(), proximosAntes + 1);
   await page.getByRole('tab', { name: /Reservar/ }).click();
-  // se cubre exhaustivamente en test-domain.mjs (INV-02b); aquí solo se verifica que la UI muestre el aviso de error
-  assert.ok(true);
 });
 await paso('INV-03: cliente con email sin verificar → banner y EMAIL_NO_VERIFICADO', async () => {
   await page.locator('#sesion').selectOption('U-valentina');

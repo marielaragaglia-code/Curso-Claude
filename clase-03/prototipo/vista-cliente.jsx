@@ -64,10 +64,11 @@ function Reservar({ irAMisTurnos }) {
   const { state, now, run, simularCompetidor } = useApp();
   const hoy = D.ymd(now);
 
-  const servicios = state.servicios.filter((s) => s.activo && state.profesionales.some((p) => p.activo && p.servicios.includes(s.id)));
+  const habilita = (p, s) => p.activo && p.servicios.includes(s.id) && D.duracionCompatible(p, s);
+  const servicios = state.servicios.filter((s) => s.activo && state.profesionales.some((p) => habilita(p, s)));
   const [servId, setServId] = useState(servicios[0] ? servicios[0].id : null);
   const servSel = servicios.find((s) => s.id === servId) || servicios[0] || null;
-  const profs = servSel ? state.profesionales.filter((p) => p.activo && p.servicios.includes(servSel.id)) : [];
+  const profs = servSel ? state.profesionales.filter((p) => habilita(p, servSel)) : [];
   const [profId, setProfId] = useState(null);
   const profSel = profs.find((p) => p.id === profId) || profs[0] || null;
 

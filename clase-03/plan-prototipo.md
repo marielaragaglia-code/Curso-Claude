@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Base normativa | `spec.md` v0.1.0 · `historias-de-usuario.md` v0.1.0 |
-| Versión | 0.1.0 (borrador para revisión) |
+| Versión | 0.2.0 (actualizado a «cómo se construyó») |
 | Fecha | 2026-10-30 |
-| Estado | **Pendiente de aprobación. No se escribió código todavía.** |
+| Estado | **Ejecutado.** Prototipo publicado y probado; ver §8 (registro de construcción). Las secciones 1 a 7 conservan el plan original. |
 | Zona horaria | `America/Argentina/Buenos_Aires` (UTC-03:00) |
 
 ---
@@ -150,3 +150,40 @@ Todas devuelven `{ ok: true, ... }` o `{ ok: false, error: CODIGO }`, usando los
 | El componente crece demasiado en un solo archivo | Separar por módulos y mantener el dominio libre de UI. |
 | El prototipo "se ve bien" pero oculta una regla mal implementada | Probar el dominio en Node con los escenarios Gherkin (Paso 7). |
 | Confundir el prototipo con el sistema real | Marcar visiblemente "Prototipo: datos en memoria" y explicitar las simplificaciones. |
+
+---
+
+## 8. Registro de construcción (cómo se construyó realmente)
+
+### 8.1 Resultado
+
+- Prototipo publicado como artifact **«Turnero MVP»**: una sola página con vista Cliente y vista Administrador/Profesional, estado compartido en memoria y datos mock.
+- Código fuente en `prototipo/` (dominio, store, vistas, herramientas de auditoría, build y pruebas).
+- Verificación automática: **133 pruebas de dominio** (`node test-domain.mjs`) y **26 pasos de interfaz en Chromium** (`node ui-test.mjs`), todos en verde, sin errores de consola.
+
+### 8.2 Desvíos respecto del plan original
+
+| Plan original | Lo que se hizo | Motivo |
+|---|---|---|
+| React, Tailwind y Lucide «desde CDN» | React 18.3.1 desde cdnjs; **Tailwind 4 compilado e inlineado** en la página; íconos Lucide vía `react-icons/lu` incluidos en el bundle (solo los usados) | Evitar depender de un CDN de CSS y de íconos; menos puntos de falla al abrir. |
+| Estado con `useReducer` | Estado en un `ref` dentro de un Provider, con una función `run(accion, payload)` que siempre pasa por el dominio | Permite ver el resultado síncrono de cada acción (necesario para mostrar el error exacto y para la concurrencia simulada). |
+| Datos mock fijos | **Semillas relativas a la hora de apertura** (n-ésimo día laborable atrás/adelante de cada profesional); se descartan las que violarían una invariante | La agenda siempre tiene turnos pasados y futuros alineados con la disponibilidad real. Resultado típico: 18 turnos y 3 bloqueos de ejemplo. |
+| Reloj simulado | Reloj real o congelado, con botones de salto respecto de un turno de referencia (límite exacto de 2 h, 1 minuto después, inicio, etc.) | Auditar INV-01 sin esperar. |
+| Sub-selector Administrador/Profesional | **Selector de sesión simulada** con todos los usuarios (5 clientes, 3 profesionales, 1 administrador) | Permite probar AUT-02 y la matriz RBAC con identidades concretas. |
+| 13 códigos de error = los de la spec | 8 de la spec + **5 extensiones** (`NO_AUTORIZADO`, `RECURSO_NO_ENCONTRADO`, `MOTIVO_OBLIGATORIO`, `VALIDACION`, `ULTIMO_ADMIN`) | La spec no cubría esos casos; se proponen para `spec.md` v0.2. |
+
+### 8.3 Decisiones de la §6 (tomadas por defecto)
+
+Las cinco propuestas se aplicaron tal como estaban escritas: sub-selector de roles (resuelto con el selector de sesión), reloj que arranca en tiempo real, baja de profesional con lista de turnos afectados, agenda semanal más lista por día, y todas las métricas de §1.3.
+
+### 8.4 Qué quedó fuera del prototipo
+
+- Alcance de la spec no ejercitado: ver `spec.md` v0.2, PEND-08 (ALC-01, ALC-02, ALC-03, ALC-11 y ALC-16, y el rol `ANONIMO`).
+- HU-06 (edición de disponibilidad semanal): la disponibilidad es un dato fijo.
+- Autenticación real, persistencia, envío real de emails y concurrencia real.
+
+### 8.5 Lo que NO se pudo verificar
+
+- **Accesibilidad (RNF-07):** no se hizo una revisión con herramientas ni con lector de pantalla. Solo se cuidaron etiquetas de formulario, roles ARIA y `aria-live` en avisos.
+- **Build publicado con CDN:** React desde cdnjs y las tipografías de Google Fonts no son alcanzables desde el entorno de pruebas; las pruebas corrieron con una versión que embebe React.
+- Las pruebas de interfaz corren con la fecha fija vie 2026-10-30 21:09 (Buenos Aires).

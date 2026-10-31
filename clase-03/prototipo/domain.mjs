@@ -146,12 +146,17 @@ export function turnosDelClienteQueSolapan(s, clienteId, ini, fin) {
   );
 }
 
+// EB-06.4 (propuesta INV-12): la duración del servicio debe ser múltiplo de la grilla del profesional.
+export function duracionCompatible(prof, serv) {
+  return serv.duracion_min % prof.slot_min === 0;
+}
+
 // INV-06
 export function verificarHabilitacion(s, profId, servId) {
   const prof = getProf(s, profId);
   const serv = getServ(s, servId);
   if (!prof || !serv) return fail('RECURSO_NO_ENCONTRADO', 'El profesional o el servicio no existe.');
-  if (!prof.activo || !serv.activo || !prof.servicios.includes(servId)) {
+  if (!prof.activo || !serv.activo || !prof.servicios.includes(servId) || !duracionCompatible(prof, serv)) {
     return fail(
       'SERVICIO_NO_HABILITADO_PARA_PROFESIONAL',
       'Ese profesional no ofrece este servicio, o alguno de los dos está inactivo.',
@@ -286,6 +291,7 @@ export function turnoParaActor(s, actor, id) {
 export const turnosPara = (s, actor) =>
   s.turnos.filter((t) => turnoVisible(s, actor, t)).sort((a, b) => a.inicio - b.inicio);
 export function bloqueosPara(s, actor) {
+  if (!actor) return [];
   if (actor.rol === 'ADMIN') return s.bloqueos;
   if (actor.rol === 'PROFESIONAL') {
     const p = profDeUsuario(s, actor.id);
@@ -295,6 +301,7 @@ export function bloqueosPara(s, actor) {
 }
 // AUT-04
 export function puedeVerContacto(s, actor, clienteId) {
+  if (!actor) return false;
   if (actor.rol === 'ADMIN') return true;
   if (actor.rol === 'CLIENTE') return actor.id === clienteId;
   if (actor.rol === 'PROFESIONAL') {

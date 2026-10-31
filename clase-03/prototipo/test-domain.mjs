@@ -449,6 +449,107 @@ t('INV-02 (propiedad): ninguna secuencia aleatoria de reservas deja turnos solap
     }
 });
 
+console.log('\nEB-06.4 · duración compatible con la grilla (propuesta INV-12)');
+t('servicio de 20 min con grilla de 30 → no habilitado (no se ofrecen ni se aceptan reservas)', () => {
+  const s = base();
+  s.servicios.push({ id: 'S-20', nombre: 'Control rápido', duracion_min: 20, precio: 8000, activo: true });
+  s.profesionales[0].servicios.push('S-20');
+  assert.equal(D.duracionCompatible(s.profesionales[0], s.servicios[3]), false);
+  assert.equal(D.verificarHabilitacion(s, 'P-paula', 'S-20').error, 'SERVICIO_NO_HABILITADO_PARA_PROFESIONAL');
+  assert.equal(D.slotsLibres(s, FRI, 'P-paula', 'S-20', '2026-11-03').error, 'SERVICIO_NO_HABILITADO_PARA_PROFESIONAL');
+  const r = D.reservar(s, ctx(lucia), { profesional_id: 'P-paula', servicio_id: 'S-20', inicio: at('2026-11-03', '10:00') });
+  assert.equal(r.error, 'SERVICIO_NO_HABILITADO_PARA_PROFESIONAL');
+});
+t('duraciones múltiplos de la grilla (30 y 60 con grilla 30) siguen siendo válidas', () => {
+  const s = base();
+  assert.ok(D.duracionCompatible(s.profesionales[0], s.servicios[0]));
+  assert.ok(D.duracionCompatible(s.profesionales[0], s.servicios[1]));
+});
+
+console.log('\nAUT · matriz RBAC completa (rol × acción)');
+{
+  // Estado: turno de Juan con Paula el mar 3-nov 10:00; bloqueo de Paula; turno completado para corregirEstado.
+  const ANON = null;
+  const roles = { ANONIMO: ANON, 'CLIENTE (otro)': lucia, 'CLIENTE (dueño)': juan, 'PROFESIONAL (propio)': paulaA, 'PROFESIONAL (ajeno)': martinA, ADMIN: admin };
+  const T0 = at('2026-11-03', '10:00');
+  const DESPUES = at('2026-11-03', '11:00');
+  const armar = () => {
+    let s = base();
+    s = conTurno(s, juan, '2026-11-03', '10:00').state;
+    s = D.crearBloqueo(s, ctx(admin), { profesional_id: 'P-paula', inicio: at('2026-11-04', '10:00'), fin: at('2026-11-04', '11:00'), motivo: 'x' }).state;
+    return s;
+  };
+  const turnoId = armar().turnos[0].id;
+  const bloqueoId = armar().bloqueos[0].id;
+  const OK = true;
+  const NA = 'NO_AUTORIZADO';
+  const NF = 'RECURSO_NO_ENCONTRADO';
+  // acción → { run(s, actor), esperado por rol }
+  const acciones = {
+    reservar: {
+      run: (s, a) => D.reservar(s, ctx(a), { profesional_id: 'P-paula', servicio_id: 'S-cg', inicio: at('2026-11-03', '11:00') }),
+      esp: { ANONIMO: NA, 'CLIENTE (otro)': OK, 'CLIENTE (dueño)': OK, 'PROFESIONAL (propio)': NA, 'PROFESIONAL (ajeno)': NA, ADMIN: NA },
+    },
+    'cancelar turno': {
+      run: (s, a) => D.cancelar(s, ctx(a), { turno_id: turnoId, motivo: 'motivo de prueba' }),
+      esp: { ANONIMO: NA, 'CLIENTE (otro)': NF, 'CLIENTE (dueño)': OK, 'PROFESIONAL (propio)': OK, 'PROFESIONAL (ajeno)': NF, ADMIN: OK },
+    },
+    'marcar resultado': {
+      run: (s, a) => D.marcarResultado(s, ctx(a, DESPUES), { turno_id: turnoId, resultado: 'COMPLETADO' }),
+      esp: { ANONIMO: NA, 'CLIENTE (otro)': NA, 'CLIENTE (dueño)': NA, 'PROFESIONAL (propio)': OK, 'PROFESIONAL (ajeno)': NF, ADMIN: OK },
+    },
+    'corregir estado final': {
+      run: (s0, a) => {
+        const s = D.marcarResultado(s0, ctx(admin, DESPUES), { turno_id: turnoId, resultado: 'COMPLETADO' }).state;
+        return D.corregirEstado(s, ctx(a, DESPUES), { turno_id: turnoId, nuevo_estado: 'AUSENTE', motivo: 'error de carga' });
+      },
+      esp: { ANONIMO: NA, 'CLIENTE (otro)': NA, 'CLIENTE (dueño)': NA, 'PROFESIONAL (propio)': NA, 'PROFESIONAL (ajeno)': NA, ADMIN: OK },
+    },
+    'crear bloqueo (Paula)': {
+      run: (s, a) => D.crearBloqueo(s, ctx(a), { profesional_id: 'P-paula', inicio: at('2026-11-05', '15:00'), fin: at('2026-11-05', '16:00'), motivo: 'x' }),
+      esp: { ANONIMO: NA, 'CLIENTE (otro)': NA, 'CLIENTE (dueño)': NA, 'PROFESIONAL (propio)': OK, 'PROFESIONAL (ajeno)': NA, ADMIN: OK },
+    },
+    'eliminar bloqueo (Paula)': {
+      run: (s, a) => D.eliminarBloqueo(s, ctx(a), { bloqueo_id: bloqueoId }),
+      esp: { ANONIMO: NA, 'CLIENTE (otro)': NA, 'CLIENTE (dueño)': NA, 'PROFESIONAL (propio)': OK, 'PROFESIONAL (ajeno)': NA, ADMIN: OK },
+    },
+    'desactivar profesional': {
+      run: (s, a) => D.desactivarProfesional(s, ctx(a), { profesional_id: 'P-martin' }),
+      esp: { ANONIMO: NA, 'CLIENTE (otro)': NA, 'CLIENTE (dueño)': NA, 'PROFESIONAL (propio)': NA, 'PROFESIONAL (ajeno)': NA, ADMIN: OK },
+    },
+    'cambiar parámetro': {
+      run: (s, a) => D.cambiarParametro(s, ctx(a), { clave: 'min_cancelacion_horas', valor: 3 }),
+      esp: { ANONIMO: NA, 'CLIENTE (otro)': NA, 'CLIENTE (dueño)': NA, 'PROFESIONAL (propio)': NA, 'PROFESIONAL (ajeno)': NA, ADMIN: OK },
+    },
+    'ver métricas': {
+      run: (s, a) => D.metricas(s, a, FRI),
+      esp: { ANONIMO: NA, 'CLIENTE (otro)': NA, 'CLIENTE (dueño)': NA, 'PROFESIONAL (propio)': OK, 'PROFESIONAL (ajeno)': OK, ADMIN: OK },
+    },
+  };
+  for (const [accion, def] of Object.entries(acciones)) {
+    for (const [rol, actor] of Object.entries(roles)) {
+      t(`${accion} · ${rol} → ${def.esp[rol] === OK ? 'permitido' : def.esp[rol]}`, () => {
+        const r = def.run(armar(), actor);
+        if (def.esp[rol] === OK) assert.ok(r.ok, `esperaba éxito, obtuve ${r.error}: ${r.message}`);
+        else {
+          assert.equal(r.ok, false, 'esperaba rechazo');
+          assert.equal(r.error, def.esp[rol]);
+        }
+      });
+    }
+  }
+  // AUT-04: visibilidad del contacto del cliente (Juan) y de la lista de turnos
+  const vc = { ANONIMO: false, 'CLIENTE (otro)': false, 'CLIENTE (dueño)': true, 'PROFESIONAL (propio)': true, 'PROFESIONAL (ajeno)': false, ADMIN: true };
+  for (const [rol, actor] of Object.entries(roles)) {
+    t(`ver contacto de Juan · ${rol} → ${vc[rol]}`, () => assert.equal(D.puedeVerContacto(armar(), actor, 'U-juan'), vc[rol]));
+    t(`listar turnos · ${rol} → ${vc[rol] ? 've el turno de Juan' : 'no lo ve'}`, () => {
+      const ve = D.turnosPara(armar(), actor).some((x) => x.id === turnoId);
+      assert.equal(ve, vc[rol]);
+    });
+  }
+  void T0;
+}
+
 console.log(`\n${n - fails.length}/${n} pruebas OK`);
 if (fails.length) {
   console.log('FALLARON:\n - ' + fails.join('\n - '));

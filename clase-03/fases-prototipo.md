@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Base normativa | `spec.md` v0.1.0 · `historias-de-usuario.md` v0.1.0 · `plan-prototipo.md` v0.1.0 |
-| Versión | 0.1.0 (borrador para revisión) |
+| Versión | 0.2.0 (actualizado a «cómo se construyó») |
 | Fecha | 2026-10-30 |
-| Estado | **Pendiente de aprobación. No se escribió código todavía.** |
+| Estado | **Ejecutado.** Ver «Resultado real de las puertas de salida» al final del documento. |
 
 > **Cómo leer este documento:** cada fase tiene un objetivo, tareas, las reglas de la spec que cubre y una **puerta de salida** (gate). No se pasa a la fase siguiente hasta cumplir la puerta. Tamaño relativo: **S** (chico), **M** (mediano), **L** (grande).
 
@@ -234,3 +234,31 @@ flowchart LR
 2. **Fases 4 y 5 en paralelo:** si se construye en etapas, conviene entregar primero la Fase 4 para validar el Flujo 1 y luego la Fase 5.
 3. **PEND-03 sigue abierto:** el prototipo solo resalta los turnos pasados sin marcar.
 4. **Concurrencia real:** el prototipo la simula con un botón; la garantía de verdad (restricción de exclusión en la base de datos) se valida recién en la implementación real.
+
+---
+
+## Resultado real de las puertas de salida
+
+| Fase | Puerta | Resultado | Evidencia / observación |
+|---|---|:-:|---|
+| 0 | Decisiones 1 a 5 confirmadas o aceptadas | ✅ | Aceptadas por defecto (ver `plan-prototipo.md` §8.3). |
+| 1 | Pruebas de dominio con los casos críticos | ✅ | 133 pruebas OK, incluidas una propiedad aleatoria de no solapamiento (400 intentos) y la matriz RBAC rol × acción. |
+| 2 | Acción inválida no modifica el estado; válida sí y audita | ✅ | Cubierto por las pruebas de dominio (estado inmutable) y por la UI. |
+| 3 | Al cambiar de rol cambian las acciones; intento no permitido muestra error sin alterar el estado | ✅ | Pasos de UI «RBAC · profesional y pruebas de permisos». |
+| 4 | Escenarios del Flujo 1 de punta a punta | ✅ | Reserva, horario ocupado, email no verificado, solapamiento propio (INV-02b), cancelación en el límite exacto y fuera de ventana. |
+| 5 | Escenarios del Flujo 2 de punta a punta | ✅ | Cancelación con motivo, bloqueo con conflicto, completar antes del inicio (rechazado), baja con turnos futuros (rechazada). El «bloqueo contiguo sin conflicto» se cubre solo en el dominio. |
+| 6 | Cancelación y reserva generan auditoría y email; concurrencia produce el error esperado | ✅ | Pestañas Auditoría, Emails y Pruebas. |
+| 7 | Todas las verificaciones pasan | ⚠️ Parcial | 7.1, 7.2, 7.3 (matriz completa en dominio), 7.4 (escritorio claro y móvil oscuro, sin scroll horizontal) y 7.5 pasan. **7.6 (accesibilidad) no se verificó con herramientas.** |
+| 8 | Abre sin errores y simplificaciones documentadas | ⚠️ Parcial | Publicado y documentado. El build con React desde cdnjs y Google Fonts no se pudo probar desde el entorno de pruebas. |
+
+### Hallazgos corregidos durante la construcción
+
+- Teléfono `15 2345 6789` se aceptaba: se agregó validación de código de área argentino.
+- Desborde horizontal en móvil por la tira de pestañas: el selector segmentado ahora parte en líneas.
+- Dos pasos de UI no comprobaban nada (INV-02b y «Mis turnos solo propios»): ahora comprueban el 409 real y el conteo exacto de turnos propios.
+- Faltaba validar que la duración del servicio sea múltiplo de la grilla del profesional (EB-06.4): se agregó (`duracionCompatible`) y se propone como INV-12 en `spec.md` v0.2.
+- `puedeVerContacto` y `bloqueosPara` fallaban ante un actor nulo (rol `ANONIMO`): ahora devuelven falso / lista vacía.
+
+### Discrepancias entre prototipo y spec (insumo de `spec.md` v0.2)
+
+Ver el registro de cambios de `spec.md` v0.2: códigos de error extra, regla del turno ya iniciado para staff, INV-12, definiciones de métricas, alcance del prototipo (PEND-08) y período de métricas (PEND-09).
