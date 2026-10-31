@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+/* Dirección: consultorio sereno y legible. Neutros fríos con sesgo hacia el verde petróleo
+   del acento; el color semántico (estado) es independiente del acento. */
+:root {
+  --bg: #f1f4f6;
+  --surface: #ffffff;
+  --surface-2: #e8edf1;
+  --fg: #13202b;
+  --muted: #55646f;
+  --line: #d3dbe2;
+  --accent: #0a6c6a;
+  --accent-fg: #ffffff;
+  --accent-soft: #d6eceb;
+  --ok: #1b7443;
+  --ok-soft: #dcf0e4;
+  --warn: #8f5a00;
+  --warn-soft: #faebc6;
+  --bad: #b02a22;
+  --bad-soft: #f8dedb;
+  --info: #285ca3;
+  --info-soft: #dbe6f6;
+  --shadow: 0 1px 2px rgba(19, 32, 43, 0.06), 0 4px 14px rgba(19, 32, 43, 0.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1419;
+    --surface: #141d25;
+    --surface-2: #1c2832;
+    --fg: #e6edf2;
+    --muted: #94a5b2;
+    --line: #293946;
+    --accent: #4cc3bf;
+    --accent-fg: #04201f;
+    --accent-soft: #123a3b;
+    --ok: #62cf8f;
+    --ok-soft: #12321f;
+    --warn: #e9b650;
+    --warn-soft: #3a2c0d;
+    --bad: #f38e85;
+    --bad-soft: #3f1b19;
+    --info: #92b7f2;
+    --info-soft: #16294a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1419;
+  --surface: #141d25;
+  --surface-2: #1c2832;
+  --fg: #e6edf2;
+  --muted: #94a5b2;
+  --line: #293946;
+  --accent: #4cc3bf;
+  --accent-fg: #04201f;
+  --accent-soft: #123a3b;
+  --ok: #62cf8f;
+  --ok-soft: #12321f;
+  --warn: #e9b650;
+  --warn-soft: #3a2c0d;
+  --bad: #f38e85;
+  --bad-soft: #3f1b19;
+  --info: #92b7f2;
+  --info-soft: #16294a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --shadow-card: var(--shadow);
+}
+
+html, body { height: auto; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 0;
+}
+/* banda bajo el notch para el header pegajoso */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  z-index: 60;
+  background: var(--surface);
+}
+.gutter {
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button:not(:disabled) { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.55; }
+.tabular { font-variant-numeric: tabular-nums; }
+h1, h2, h3 { text-wrap: balance; }
+.field {
+  width: 100%;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--fg);
+}
+.field:focus-visible { outline-offset: 0; border-color: var(--accent); }
+.field[aria-invalid="true"] { border-color: var(--bad); }
+@media (prefers-reduced-motion: no-preference) {
+  .toast-in { animation: toast-in 180ms ease-out; }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+}
